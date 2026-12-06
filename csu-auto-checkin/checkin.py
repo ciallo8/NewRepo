@@ -1,7 +1,12 @@
-﻿import os
+import os
 import sys
 import time
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
+
+CAS_AUTH_URL = (
+    "https://ca.csu.edu.cn/authserver/login"
+    "?service=https%3A%2F%2Fzhxg.csu.edu.cn%2Ffdcwonsun%2Fcaslogin_h5.jsp"
+)
 
 TARGET_URL = (
     "https://zhxg.csu.edu.cn/znzhxgpt_h5/#/ywViews/qxjlfx/dk/index"
@@ -66,33 +71,25 @@ def main() -> int:
         page = context.new_page()
 
         try:
+            print("[info] 直连统一身份认证进行登录...")
+            page.goto(CAS_AUTH_URL, wait_until="networkidle", timeout=30000)
+            if "ca.csu.edu.cn" in page.url:
+                handle_cas_login(page, username, password)
+                time.sleep(2)
+
             print(f"[info] 打开打卡页面 (坐标: {LATITUDE}, {LONGITUDE})...")
             page.goto(TARGET_URL, wait_until="networkidle", timeout=30000)
             time.sleep(2)
 
-            for _ in range(4):
-                url = page.url
-                if "ca.csu.edu.cn" in url:
+            # 如果中途又跳回登录页，再补登一次
+            if "pages/login" in page.url:
+                print("[info] 检测到 H5 登录页，重新跳转统一身份认证...")
+                page.goto(CAS_AUTH_URL, wait_until="networkidle", timeout=30000)
+                if "ca.csu.edu.cn" in page.url:
                     handle_cas_login(page, username, password)
                     time.sleep(2)
-                    continue
-
-                sso_btn = page.get_by_text("统一身份认证")
-                if sso_btn.count() > 0 and sso_btn.first.is_visible():
-                    print("[info] 点击 H5 登录页的统一身份认证按钮...")
-                    sso_btn.first.click()
-                    page.wait_for_load_state("networkidle", timeout=20000)
-                    time.sleep(2)
-                    continue
-
-                if "#/ywViews/qxjlfx/dk/index" in url:
-                    break
-
-                if "zhxg.csu.edu.cn/znzhxgpt_h5" in url:
-                    print("[info] 已登录，重新跳转到打卡页面...")
-                    page.goto(TARGET_URL, wait_until="networkidle", timeout=30000)
-                    time.sleep(2)
-                    break
+                page.goto(TARGET_URL, wait_until="networkidle", timeout=30000)
+                time.sleep(2)
 
             page.wait_for_selector(".punch-btn-text", timeout=20000)
             time.sleep(2)
