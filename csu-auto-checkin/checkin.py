@@ -1,4 +1,4 @@
-import os
+﻿import os
 import sys
 import time
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
@@ -24,6 +24,13 @@ LATITUDE = float(os.environ.get("CSU_LAT", "28.1452"))
 LONGITUDE = float(os.environ.get("CSU_LNG", "113.0001"))
 
 
+def save_debug_screenshot(page) -> None:
+    try:
+        page.screenshot(path="error_screenshot.png", full_page=True)
+    except Exception:
+        pass
+
+
 def handle_cas_login(page, username: str, password: str) -> None:
     print("[info] 检测到统一身份认证页面，开始自动登录...")
     user_locator = page.locator("#pwdFromId #username").locator("visible=true").first
@@ -39,15 +46,46 @@ def handle_cas_login(page, username: str, password: str) -> None:
     if remember.count() > 0 and not remember.is_checked():
         remember.check()
 
-    page.locator("#pwdFromId #login_submit").locator("visible=true").first.click()
-    page.wait_for_load_state("networkidle", timeout=20000)
+    submit_btn = page.locator("#pwdFromId #login_submit").locator("visible=true").first
+    submit_btn.click()
+
+    # 等待离开 ca.csu.edu.cn（或检测页面报错提示 / 滑块验证码）
+    for _ in range(20):
+        time.sleep(1)
+        if "ca.csu.edu.cn" not in page.url:
+            print(f"[info] 认证成功，当前跳转至: {page.url}")
+            page.wait_for_load_state("networkidle", timeout=20000)
+            return
+
+        err_box = page.locator("#formErrorTip, .weui-toptips, .toast-message").locator("visible=true")
+        if err_box.count() > 0:
+            err_msg = err_box.first.inner_text().strip()
+            if err_msg:
+                raise RuntimeError(f"统一身份认证提示错误: {err_msg}")
+
+        captcha_div = page.locator("#captchaDiv, .captcha-slider, #captchaImg").locator("visible=true")
+        if captcha_div.count() > 0:
+            raise RuntimeError("统一身份认证触发了验证码")
+
+    raise RuntimeError(f"登录提交后仍停留在认证页: {page.url}")
 
 
-def save_debug_screenshot(page) -> None:
-    try:
-        page.screenshot(path="error_screenshot.png", full_page=True)
-    except Exception:
-        pass
+def ensure_logged_in(page, username: str, password: str) -> None:
+    print("[info] 直连统一身份认证进行登录...")
+    page.goto(CAS_AUTH_URL, wait_until="networkidle", timeout=30000)
+    if "ca.csu.edu.cn" in page.url:
+        handle_cas_login(page, username, password)
+
+    # 等待 caslogin_h5.jsp 回调并写入 token 到 H5 localStorage
+    for _ in range(15):
+        if "zhxg.csu.edu.cn/znzhxgpt_h5" in page.url:
+            has_token = page.evaluate("() => Boolean(localStorage.getItem('token'))")
+            if has_token:
+                print("[info] H5 登录态 token 已写入。")
+                return
+        time.sleep(1)
+
+    print(f"[warn] 回调后状态: url={page.url}")
 
 
 def main() -> int:
@@ -70,25 +108,12 @@ def main() -> int:
         page = context.new_page()
 
         try:
-            print("[info] 直连统一身份认证进行登录...")
-            page.goto(CAS_AUTH_URL, wait_until="networkidle", timeout=30000)
-            if "ca.csu.edu.cn" in page.url:
-                handle_cas_login(page, username, password)
-                time.sleep(2)
+            ensure_logged_in(page, username, password)
 
             print(f"[info] 打开打卡页面 (坐标: {LATITUDE}, {LONGITUDE})...")
             page.goto(TARGET_URL, wait_until="networkidle", timeout=30000)
             time.sleep(2)
-
-            # 如果中途又跳回登录页，再补登一次
-            if "pages/login" in page.url:
-                print("[info] 检测到 H5 登录页，重新跳转统一身份认证...")
-                page.goto(CAS_AUTH_URL, wait_until="networkidle", timeout=30000)
-                if "ca.csu.edu.cn" in page.url:
-                    handle_cas_login(page, username, password)
-                    time.sleep(2)
-                page.goto(TARGET_URL, wait_until="networkidle", timeout=30000)
-                time.sleep(2)
+            print(f"[info] 当前页面 URL: {page.url}")
 
             page.wait_for_selector(".punch-btn-text", timeout=20000)
             time.sleep(2)
@@ -129,10 +154,12 @@ def main() -> int:
 
         except PlaywrightTimeoutError as exc:
             print(f"[error] 页面加载或操作超时: {exc}")
+            print(f"[info] 超时时页面 URL: {page.url}")
             save_debug_screenshot(page)
             return 1
         except Exception as exc:
             print(f"[error] 运行异常: {exc}")
+            print(f"[info] 异常时页面 URL: {page.url}")
             save_debug_screenshot(page)
             return 1
         finally:
@@ -141,3 +168,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
