@@ -15,10 +15,9 @@ TARGET_URL = (
     "&unavailable=%25E6%259C%25AA%25E5%2588%25B0%25E6%2589%2593%25E5%258D%25A1%25E6%2597%25B6%25E9%2597%25B4"
 )
 
-WECHAT_ANDROID_UA = (
-    "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/116.0.0.0 Mobile Safari/537.36 "
-    "MicroMessenger/8.0.40 NetType/WIFI Language/zh_CN"
+MOBILE_CHROME_UA = (
+    "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
 )
 
 LATITUDE = float(os.environ.get("CSU_LAT", "28.1452"))
@@ -61,7 +60,7 @@ def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         context = browser.new_context(
-            user_agent=WECHAT_ANDROID_UA,
+            user_agent=MOBILE_CHROME_UA,
             viewport={"width": 400, "height": 844},
             geolocation={"latitude": LATITUDE, "longitude": LONGITUDE, "accuracy": 20},
             permissions=["geolocation"],
