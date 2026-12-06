@@ -1,0 +1,42 @@
+name: CSU Auto Check-in
+
+on:
+  schedule:
+    # 每天北京时间 20:15 自动执行（UTC 12:15）
+    - cron: "15 12 * * *"
+  workflow_dispatch:
+
+jobs:
+  checkin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          playwright install --with-deps chromium
+
+      - name: Run check-in script
+        env:
+          CSU_USERNAME: ${{ secrets.CSU_USERNAME }}
+          CSU_PASSWORD: ${{ secrets.CSU_PASSWORD }}
+          CSU_LAT: "28.1452"
+          CSU_LNG: "113.0001"
+        run: python checkin.py
+
+      - name: Upload screenshot on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: error-screenshot
+          path: error_screenshot.png
+          if-no-files-found: ignore
