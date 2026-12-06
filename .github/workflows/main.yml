@@ -10,6 +10,9 @@ jobs:
   checkin:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: csu-auto-checkin
 
     steps:
       - name: Checkout repository
@@ -38,5 +41,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: error-screenshot
-          path: error_screenshot.png
+          path: csu-auto-checkin/error_screenshot.png
           if-no-files-found: ignore
