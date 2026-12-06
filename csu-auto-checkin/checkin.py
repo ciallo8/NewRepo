@@ -26,20 +26,20 @@ LONGITUDE = float(os.environ.get("CSU_LNG", "113.0001"))
 
 def handle_cas_login(page, username: str, password: str) -> None:
     print("[info] 检测到统一身份认证页面，开始自动登录...")
-    page.wait_for_selector("#pwdFromId #username", timeout=15000)
-    page.fill("#pwdFromId #username", username)
+    user_locator = page.locator("#pwdFromId #username").locator("visible=true").first
+    user_locator.wait_for(state="visible", timeout=15000)
+    user_locator.fill(username)
 
-    # 密码框默认带 readonly 属性，先移除再输入以触发页面加密逻辑
-    pwd_locator = page.locator("#pwdFromId #password")
+    pwd_locator = page.locator("#pwdFromId #password").locator("visible=true").first
     pwd_locator.evaluate("el => el.removeAttribute('readonly')")
     pwd_locator.click()
     pwd_locator.fill(password)
 
-    remember = page.locator("#pwdFromId #rememberMe")
+    remember = page.locator("#pwdFromId #rememberMe").locator("visible=true").first
     if remember.count() > 0 and not remember.is_checked():
         remember.check()
 
-    page.click("#pwdFromId #login_submit")
+    page.locator("#pwdFromId #login_submit").locator("visible=true").first.click()
     page.wait_for_load_state("networkidle", timeout=20000)
 
 
