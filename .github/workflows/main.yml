@@ -2,8 +2,9 @@ name: CSU Auto Check-in
 
 on:
   schedule:
-    # 每天北京时间 20:15 自动执行（UTC 12:15）
-    - cron: "15 12 * * *"
+    # 每天北京时间 19:37 和 21:13 执行（UTC 11:37、13:13），错开整点并留出队列延迟余量
+    - cron: "37 11 * * *"
+    - cron: "13 13 * * *"
   workflow_dispatch:
 
 jobs:
